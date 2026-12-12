@@ -16,8 +16,14 @@ Thumbs.db
 .env
 .env.*
 !.env.example
-!.env.test
 
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+.aws/
+*.key
+*.pem
+*.log
+*.sql.dump
+/coverage/
+/tmp/
