@@ -38,28 +38,35 @@ and private local storage using the gallery-backend README. From this repo:
 
 ```bash
 npm ci
-API_URL=http://127.0.0.1:8080 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+API_URL=http://127.0.0.1:8080 npm run dev
 ```
 
 Open `http://localhost:5173/admin/login` and sign in with the account created
 by the backend bootstrap CLI. Browser requests use relative `/api/*` URLs.
-Vite forwards them to `API_URL`. Server-side page loads also use `API_URL`.
-If unset, both use `http://localhost:8080`.
+Next.js rewrites these requests to `API_URL` in development. Public server components
+load content directly from the same endpoint. The default is `http://127.0.0.1:8080`.
+Restart the development server after changing the API address.
 
 ## Build and test
 
 ```bash
 npm run check
-node tests/auth.test.mjs
-node tests/media.test.mjs
+npm test
 npm run build
 ```
 
-Run the built SvelteKit adapter with `node build`. Set the process
-`API_URL` to the backend address for server-side requests, plus `HOST` and
-`PORT` for the frontend listener. In a deployment, route `/api/*` to the backend
-on the same origin as the frontend. The Vite proxy only runs during development.
-Serve the browser-facing origin over HTTPS in production.
+Run the Next.js App Router server with `npm start -- --hostname 127.0.0.1 --port 3000`.
+Set `API_URL` at runtime to a private backend address and `SITE_URL` to the
+public HTTPS origin used for Open Graph images. These variables remain on the
+server. Use the same origin for both applications in production.
+
+- Route `/api/*` directly to the Go backend, including uploads and media. Forward
+  authorization headers, cookies, and cache directives. Allow the configured
+  upload size and processing time. The development rewrite is disabled in production.
+- Route all other paths to Next.js. Keep publication-sensitive pages dynamic.
+  Public images use the backend's responsive variants and visibility checks.
+- Admin requests use browser memory for access tokens. The Go API issues and
+  rotates the HttpOnly refresh cookie. Private previews use temporary object URLs.
 
 ## Provenance and license
 

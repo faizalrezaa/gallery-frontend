@@ -37,7 +37,11 @@ test('preview changes and unmount release object URLs and abort pending requests
 		return new Blob([path]);
 	});
 	const revoke = t.mock.method(URL, 'revokeObjectURL');
-	const node = { removeAttribute(name) { delete this[name]; } };
+	const node = {
+		removeAttribute(name) {
+			delete this[name];
+		}
+	};
 	const action = privateImage(node, base + 'thumb');
 	await setImmediate();
 	const first = node.src;
@@ -49,4 +53,23 @@ test('preview changes and unmount release object URLs and abort pending requests
 	await setImmediate();
 	assert.equal(signals[1].aborted, true);
 	assert.equal(node.src, undefined);
+});
+
+test('uploads preserve the multipart field, browser boundary and partial failure result', async (t) => {
+	setAccessToken('synthetic-token');
+	t.after(() => setAccessToken(null));
+	const result = { uploaded: [{ id: 'ok' }], failed: [{ filename: 'bad.png', error: 'invalid image' }] };
+	t.mock.method(globalThis, 'fetch', async (path, options) => {
+		assert.equal(path, '/api/admin/rolls/roll-id/photos');
+		assert.equal(options.method, 'POST');
+		assert.equal(options.headers.Authorization, 'Bearer synthetic-token');
+		assert.equal(new Headers(options.headers).has('content-type'), false);
+		assert.deepEqual(
+			options.body.getAll('files').map((file) => file.name),
+			['ok.png', 'bad.png']
+		);
+		return Response.json(result, { status: 201 });
+	});
+	const files = ['ok.png', 'bad.png'].map((name) => new File(['fixture'], name, { type: 'image/png' }));
+	assert.deepEqual(await api.uploadRollPhotos('roll-id', files), result);
 });

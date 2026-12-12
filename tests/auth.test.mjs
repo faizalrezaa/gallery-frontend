@@ -44,3 +44,16 @@ test('failed refresh clears stale access and releases the shared request', async
 	assert.equal(await api.refresh(), false);
 	assert.equal(fetch.mock.callCount(), 2);
 });
+
+test('session restoration shares one request across repeated layout mounts', async (t) => {
+	setAccessToken(null);
+	t.after(() => setAccessToken(null));
+	const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => {
+		assert.equal(url, '/api/auth/refresh');
+		assert.equal(init.credentials, 'include');
+		return Response.json({ access_token: 'restored' });
+	});
+	assert.deepEqual(await Promise.all([api.refresh(), api.refresh()]), [true, true]);
+	assert.equal(fetch.mock.callCount(), 1);
+	assert.equal(getAccessToken(), 'restored');
+});

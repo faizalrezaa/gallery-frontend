@@ -1,36 +1,28 @@
-import { writable } from 'svelte/store';
-
-export type ToastType = 'success' | 'error';
-
-export interface Toast {
-	id: number;
-	message: string;
-	type: ToastType;
-}
-
+type Toast = { id: number; message: string; type: 'success' | 'error' };
+let items: Toast[] = [];
 let nextId = 0;
-
-function createToastStore() {
-	const { subscribe, update } = writable<Toast[]>([]);
-
-	function add(message: string, type: ToastType = 'success', duration = 3000) {
-		const id = nextId++;
-		update((toasts) => [...toasts, { id, message, type }]);
-		setTimeout(() => {
-			update((toasts) => toasts.filter((t) => t.id !== id));
-		}, duration);
-	}
-
-	function dismiss(id: number) {
-		update((toasts) => toasts.filter((t) => t.id !== id));
-	}
-
-	return {
-		subscribe,
-		success: (message: string) => add(message, 'success'),
-		error: (message: string) => add(message, 'error', 5000),
-		dismiss
-	};
+const listeners = new Set<() => void>();
+function update(value: Toast[]) {
+	items = value;
+	listeners.forEach((listener) => listener());
 }
-
-export const toasts = createToastStore();
+function dismiss(id: number) {
+	update(items.filter((item) => item.id !== id));
+}
+function add(message: string, type: Toast['type']) {
+	const id = nextId++;
+	update([...items, { id, message, type }]);
+	setTimeout(() => dismiss(id), type === 'success' ? 3000 : 5000);
+}
+export const toasts = {
+	subscribe(listener: () => void) {
+		listeners.add(listener);
+		return () => {
+			listeners.delete(listener);
+		};
+	},
+	snapshot: () => items,
+	success: (message: string) => add(message, 'success'),
+	error: (message: string) => add(message, 'error'),
+	dismiss
+};

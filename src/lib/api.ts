@@ -1,4 +1,13 @@
-import type { Photo, PhotosResponse, Collection, SiteSettings, ApiError, Roll, AdminStats, UploadResult } from './types';
+import type {
+	Photo,
+	PhotosResponse,
+	Collection,
+	SiteSettings,
+	ApiError,
+	Roll,
+	AdminStats,
+	UploadResult
+} from './types';
 
 let accessToken: string | null = null;
 
@@ -11,12 +20,7 @@ export function getAccessToken(): string | null {
 }
 
 class ApiClient {
-	private baseUrl: string;
 	private refreshing?: Promise<boolean>;
-
-	constructor(baseUrl: string = '') {
-		this.baseUrl = baseUrl;
-	}
 
 	private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
 		const res = await this.fetchResponse(path, options);
@@ -26,7 +30,7 @@ class ApiClient {
 
 	private async fetchResponse(path: string, options: RequestInit): Promise<Response> {
 		const headers: Record<string, string> = {
-			...(options.headers as Record<string, string> || {})
+			...((options.headers as Record<string, string>) || {})
 		};
 
 		if (accessToken) {
@@ -38,18 +42,26 @@ class ApiClient {
 			headers['Content-Type'] = 'application/json';
 		}
 
-		let res = await fetch(`${this.baseUrl}${path}`, {
+		let res = await fetch(path, {
 			...options,
 			headers,
 			credentials: 'include' // send cookies (refresh token)
 		});
 
-		if (res.status === 401 && accessToken && (path.startsWith('/api/admin/') || path === '/api/auth/change-password')) {
+		if (
+			res.status === 401 &&
+			accessToken &&
+			(path.startsWith('/api/admin/') || path === '/api/auth/change-password')
+		) {
 			// A parallel request may already have replaced the expired token.
-			const refreshed = headers.Authorization !== `Bearer ${accessToken}` || await this.refresh();
-			if (!refreshed) throw new Error('Session expired');
+			const refreshed = headers.Authorization !== `Bearer ${accessToken}` || (await this.refresh());
+			if (!refreshed || !accessToken) {
+				if (!accessToken && typeof window !== 'undefined')
+					window.dispatchEvent(new Event('gallery-session-expired'));
+				throw new Error('Session expired');
+			}
 			headers.Authorization = `Bearer ${accessToken}`;
-			res = await fetch(`${this.baseUrl}${path}`, { ...options, headers, credentials: 'include' });
+			res = await fetch(path, { ...options, headers, credentials: 'include' });
 		}
 
 		if (!res.ok) {
@@ -73,10 +85,10 @@ class ApiClient {
 		// also serialize cookie rotation across tabs on the same origin.
 		if (!this.refreshing) {
 			const refresh = () => this.rotateToken();
-			const pending = navigator.locks
-				? navigator.locks.request('gallery-refresh', refresh)
-				: refresh();
-			this.refreshing = Promise.resolve(pending).finally(() => { this.refreshing = undefined; });
+			const pending = navigator.locks ? navigator.locks.request('gallery-refresh', refresh) : refresh();
+			this.refreshing = Promise.resolve(pending).finally(() => {
+				this.refreshing = undefined;
+			});
 		}
 		return this.refreshing;
 	}
@@ -84,7 +96,7 @@ class ApiClient {
 	private async rotateToken(): Promise<boolean> {
 		const previous = accessToken;
 		try {
-			const res = await fetch(`${this.baseUrl}/api/auth/refresh`, {
+			const res = await fetch('/api/auth/refresh', {
 				method: 'POST',
 				credentials: 'include'
 			});
@@ -171,7 +183,15 @@ class ApiClient {
 		return this.request<Roll>(`/api/admin/rolls/${id}`);
 	}
 
-	async createRoll(data: { title: string; description?: string; camera?: string; film_stock?: string; lens?: string; location?: string; shot_at?: string }): Promise<Roll> {
+	async createRoll(data: {
+		title: string;
+		description?: string;
+		camera?: string;
+		film_stock?: string;
+		lens?: string;
+		location?: string;
+		shot_at?: string;
+	}): Promise<Roll> {
 		return this.request<Roll>('/api/admin/rolls', { method: 'POST', body: JSON.stringify(data) });
 	}
 
@@ -188,11 +208,17 @@ class ApiClient {
 		for (const file of files) {
 			formData.append('files', file);
 		}
-		return this.request<UploadResult>(`/api/admin/rolls/${rollId}/photos`, { method: 'POST', body: formData });
+		return this.request<UploadResult>(`/api/admin/rolls/${rollId}/photos`, {
+			method: 'POST',
+			body: formData
+		});
 	}
 
 	async reorderRollPhotos(rollId: string, orders: { id: string; sort_order: number }[]): Promise<void> {
-		return this.request(`/api/admin/rolls/${rollId}/photos/reorder`, { method: 'POST', body: JSON.stringify({ orders }) });
+		return this.request(`/api/admin/rolls/${rollId}/photos/reorder`, {
+			method: 'POST',
+			body: JSON.stringify({ orders })
+		});
 	}
 
 	// Admin Stats
@@ -236,7 +262,10 @@ class ApiClient {
 		await this.request(`/api/admin/collections/${id}`, { method: 'DELETE' });
 	}
 
-	async setCollectionPhotos(id: string, photos: { photo_id: string; sort_order: number }[]): Promise<void> {
+	async setCollectionPhotos(
+		id: string,
+		photos: { photo_id: string; sort_order: number }[]
+	): Promise<void> {
 		await this.request(`/api/admin/collections/${id}/photos`, {
 			method: 'PUT',
 			body: JSON.stringify({ photos })
@@ -253,8 +282,3 @@ class ApiClient {
 }
 
 export const api = new ApiClient();
-
-// Server-side client with explicit base URL
-export function createServerApi(baseUrl: string): ApiClient {
-	return new ApiClient(baseUrl);
-}
