@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
 const config: NextConfig = {
+	// Keep the native npm start workflow when building outside Docker.
+	output: process.env.GALLERY_STANDALONE === '1' ? 'standalone' : undefined,
 	devIndicators: false,
 	agentRules: false,
 	// Media URLs must go directly through the backend visibility checks.

@@ -1,0 +1,14 @@
+# Only include frontend build inputs.
+**
+!package.json
+!package-lock.json
+!next.config.ts
+!postcss.config.mjs
+!tsconfig.json
+!src/**
+!public/**
+**/.env*
+**/.aws
+**/*.key
+**/*.pem
+**/*.log

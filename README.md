@@ -31,6 +31,38 @@ A self-hosted photo gallery built for film photographers. Organize your scans by
 - **Pluggable storage** — Local filesystem or any S3-compatible service (AWS, Cloudflare R2, MinIO)
 - **Single-user** — One photographer per instance
 
+## Production container
+
+Build independently from this repository with Docker and BuildKit.
+
+```sh
+docker build -t gallery-frontend:local .
+trivy image --scanners vuln,secret gallery-frontend:local
+```
+
+The builder uses the npm lockfile and enables Next.js standalone output
+only for the container build. The final distroless Node 24 image includes
+the traced server, static assets and public files. It runs as UID/GID 65532
+with no shell. It supports a read-only root filesystem and a temporary
+writable `/tmp`. Native `npm run build` and `npm start` remain available.
+
+Set `API_URL` to a backend origin reachable from the container, for example
+`http://backend:8080`, and `SITE_URL` to the browser-facing HTTPS origin.
+Both values are server-side runtime variables. Keep the default
+`HOSTNAME=0.0.0.0` for loopback health checks. `PORT` defaults to 3000.
+No backend secrets or environment files are needed during the build.
+
+Route same-origin `/api/*` to Go and other paths to this container.
+The health check reads `/robots.txt` with Node. Monitor backend readiness
+separately. Send SIGTERM directly to the container and allow at least
+60 seconds for Next.js to drain. The tested Next.js version exits with
+status 143 after handling SIGTERM.
+
+For integration with PostgreSQL, local media and HTTPS, use the sibling
+`gallery-backend/docker/README.md` instructions from the backend checkout.
+That guide also records the image scan results and outstanding checks.
+Caddy is used only by the local integration stack.
+
 ## Local development
 
 Requires Node.js 22.18 or later and npm. Start the backend with local PostgreSQL
