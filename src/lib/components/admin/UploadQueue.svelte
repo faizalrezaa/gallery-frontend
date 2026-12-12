@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { privateImage } from '$lib/privateImage';
 	import { api } from '$lib/api';
 	import type { Photo } from '$lib/types';
 	import { toasts } from '$lib/stores/toast';
@@ -18,7 +19,7 @@
 	let collapsed = $state(false);
 	let fileInput: HTMLInputElement | undefined = $state();
 
-	const MAX_CONCURRENT = 3;
+	const MAX_CONCURRENT = 1;
 
 	const hasItems = $derived(items.length > 0);
 	const activeCount = $derived(items.filter(i => i.status === 'uploading' || i.status === 'pending').length);
@@ -64,7 +65,7 @@
 
 	function addFiles(files: File[]) {
 		const imageFiles = files.filter(f =>
-			['image/jpeg', 'image/png', 'image/tiff'].includes(f.type)
+			['image/jpeg', 'image/png'].includes(f.type)
 		);
 		if (imageFiles.length === 0) return;
 		const newItems: UploadItem[] = imageFiles.map(f => ({
@@ -145,13 +146,13 @@
 		<p class="text-text-muted">
 			{dragging ? 'Drop files here' : 'Drag photos here or click to browse'}
 		</p>
-		<p class="text-xs text-text-muted mt-1">JPEG, PNG, TIFF (max 100MB each)</p>
+		<p class="text-xs text-text-muted mt-1">JPEG or PNG (default limits of 20 MiB and 24 MP per file)</p>
 	</div>
 
 	<input
 		bind:this={fileInput}
 		type="file"
-		accept="image/jpeg,image/png,image/tiff"
+		accept="image/jpeg,image/png"
 		multiple
 		class="hidden"
 		onchange={handleFileSelect}
@@ -196,7 +197,7 @@
 				{#each items as item}
 					<div class="flex items-center gap-3 px-4 py-2.5">
 						{#if item.photo?.urls.thumb}
-							<img src={item.photo.urls.thumb} alt="" class="w-8 h-8 rounded object-cover flex-shrink-0" />
+							<img use:privateImage={item.photo.urls.thumb} alt="" class="w-8 h-8 rounded object-cover flex-shrink-0" />
 						{:else}
 							<div class="w-8 h-8 rounded bg-bg flex items-center justify-center text-[10px] text-text-muted flex-shrink-0">
 								IMG

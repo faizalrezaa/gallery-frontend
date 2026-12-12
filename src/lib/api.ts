@@ -19,6 +19,12 @@ class ApiClient {
 	}
 
 	private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
+		const res = await this.fetchResponse(path, options);
+		if (res.status === 204) return undefined as T;
+		return res.json();
+	}
+
+	private async fetchResponse(path: string, options: RequestInit): Promise<Response> {
 		const headers: Record<string, string> = {
 			...(options.headers as Record<string, string> || {})
 		};
@@ -32,7 +38,7 @@ class ApiClient {
 			headers['Content-Type'] = 'application/json';
 		}
 
-		const res = await fetch(`${this.baseUrl}${path}`, {
+		let res = await fetch(`${this.baseUrl}${path}`, {
 			...options,
 			headers,
 			credentials: 'include' // send cookies (refresh token)
@@ -41,21 +47,9 @@ class ApiClient {
 		if (res.status === 401 && accessToken && (path.startsWith('/api/admin/') || path === '/api/auth/change-password')) {
 			// A parallel request may already have replaced the expired token.
 			const refreshed = headers.Authorization !== `Bearer ${accessToken}` || await this.refresh();
-			if (refreshed) {
-				headers['Authorization'] = `Bearer ${accessToken}`;
-				const retry = await fetch(`${this.baseUrl}${path}`, {
-					...options,
-					headers,
-					credentials: 'include'
-				});
-				if (!retry.ok) {
-					const err: ApiError = await retry.json();
-					throw new Error(err.error);
-				}
-				if (retry.status === 204) return undefined as T;
-				return retry.json();
-			}
-			throw new Error('Session expired');
+			if (!refreshed) throw new Error('Session expired');
+			headers.Authorization = `Bearer ${accessToken}`;
+			res = await fetch(`${this.baseUrl}${path}`, { ...options, headers, credentials: 'include' });
 		}
 
 		if (!res.ok) {
@@ -63,8 +57,15 @@ class ApiClient {
 			throw new Error(err.error);
 		}
 
-		if (res.status === 204) return undefined as T;
-		return res.json();
+		return res;
+	}
+
+	async preview(path: string, signal: AbortSignal): Promise<Blob> {
+		if (!/^\/api\/admin\/media\/[a-f0-9-]{36}\/(thumb|medium|full)$/.test(path)) {
+			throw new Error('Invalid admin preview URL');
+		}
+		const res = await this.fetchResponse(path, { signal, cache: 'no-store', redirect: 'error' });
+		return res.blob();
 	}
 
 	refresh(): Promise<boolean> {
@@ -209,6 +210,10 @@ class ApiClient {
 	}
 
 	// Admin - Collections
+	async getAdminCollections(): Promise<Collection[]> {
+		return this.request('/api/admin/collections');
+	}
+
 	async getAdminCollection(id: string): Promise<Collection> {
 		return this.request<Collection>(`/api/admin/collections/${id}`);
 	}

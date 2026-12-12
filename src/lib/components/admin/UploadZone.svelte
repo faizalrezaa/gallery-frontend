@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { privateImage } from '$lib/privateImage';
 	import { api } from '$lib/api';
 	import type { Photo } from '$lib/types';
 
@@ -16,7 +17,7 @@
 	let dragging = $state(false);
 	let fileInput: HTMLInputElement | undefined = $state();
 
-	const MAX_CONCURRENT = 3;
+	const MAX_CONCURRENT = 1;
 
 	function handleDrop(e: DragEvent) {
 		e.preventDefault();
@@ -34,7 +35,7 @@
 
 	function addFiles(files: File[]) {
 		const imageFiles = files.filter(f =>
-			['image/jpeg', 'image/png', 'image/tiff'].includes(f.type)
+			['image/jpeg', 'image/png'].includes(f.type)
 		);
 		const newItems: UploadItem[] = imageFiles.map(f => ({
 			file: f,
@@ -103,13 +104,13 @@
 		<p class="text-text-muted">
 			{dragging ? 'Drop files here' : 'Drag photos here or click to browse'}
 		</p>
-		<p class="text-xs text-text-muted mt-1">JPEG, PNG, TIFF (max 100MB each)</p>
+		<p class="text-xs text-text-muted mt-1">JPEG or PNG (default limits of 20 MiB and 24 MP per file)</p>
 	</div>
 
 	<input
 		bind:this={fileInput}
 		type="file"
-		accept="image/jpeg,image/png,image/tiff"
+		accept="image/jpeg,image/png"
 		multiple
 		class="hidden"
 		onchange={handleFileSelect}
@@ -127,7 +128,7 @@
 			{#each items as item}
 				<div class="flex items-center gap-3 bg-surface rounded-md p-3">
 					{#if item.photo?.urls.thumb}
-						<img src={item.photo.urls.thumb} alt="" class="w-10 h-10 rounded object-cover" />
+						<img use:privateImage={item.photo.urls.thumb} alt="" class="w-10 h-10 rounded object-cover" />
 					{:else}
 						<div class="w-10 h-10 rounded bg-surface-hover flex items-center justify-center text-xs text-text-muted">
 							{item.file.name.slice(-4)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { privateImage } from '$lib/privateImage';
 	import { api } from '$lib/api';
 	import { goto } from '$app/navigation';
 	import type { Collection } from '$lib/types';
@@ -19,7 +20,7 @@
 
 	async function loadCollections() {
 		try {
-			collections = await api.getCollections();
+			collections = await api.getAdminCollections();
 		} catch (e) {
 			console.error('Failed to load collections:', e);
 			toasts.error('Failed to load collections');
@@ -105,7 +106,7 @@
 					{#if coll.cover_url}
 						<div class="aspect-[3/2] overflow-hidden">
 							<img
-								src={coll.cover_url}
+								use:privateImage={coll.cover_url}
 								alt={coll.title}
 								class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
 							/>

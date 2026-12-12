@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { privateImage } from '$lib/privateImage';
 	import { api } from '$lib/api';
 	import { goto } from '$app/navigation';
 	import type { Roll } from '$lib/types';
@@ -69,7 +70,7 @@
 					{#if roll.cover_url}
 						<div class="aspect-[3/2] overflow-hidden">
 							<img
-								src={roll.cover_url}
+								use:privateImage={roll.cover_url}
 								alt={roll.title}
 								class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
 							/>

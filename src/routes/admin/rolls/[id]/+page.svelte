@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { privateImage } from '$lib/privateImage';
 	import { page } from '$app/state';
 	import { goto, beforeNavigate } from '$app/navigation';
 	import { api } from '$lib/api';
@@ -787,7 +788,7 @@
 												{dragIndex === flatIndex ? 'opacity-40' : ''}"
 										>
 											<img
-												src={photo.urls.thumb}
+												use:privateImage={photo.urls.thumb}
 												alt={photo.title || ''}
 												class="w-full h-auto block"
 												style:aspect-ratio="{photo.width} / {photo.height}"
@@ -825,7 +826,7 @@
 											class="block w-full rounded overflow-hidden relative group cursor-pointer"
 										>
 											<img
-												src={photo.urls.thumb}
+												use:privateImage={photo.urls.thumb}
 												alt={photo.title || ''}
 												class="w-full h-auto block"
 												style:aspect-ratio="{photo.width} / {photo.height}"
@@ -918,7 +919,7 @@
 			<!-- Preview (left) -->
 			<div class="w-[160px] flex-shrink-0">
 				<img
-					src={selectedPhoto.urls.medium || selectedPhoto.urls.thumb}
+					use:privateImage={selectedPhoto.urls.medium || selectedPhoto.urls.thumb}
 					alt={selectedPhoto.title || ''}
 					class="w-full rounded object-contain max-h-[140px]"
 				/>

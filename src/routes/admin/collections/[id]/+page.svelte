@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { privateImage } from '$lib/privateImage';
 	import { page } from '$app/state';
 	import { goto, beforeNavigate } from '$app/navigation';
 	import { api } from '$lib/api';
@@ -430,7 +431,7 @@
 										{isSelected ? '' : 'opacity-50 hover:opacity-80'}"
 								>
 									<div class="aspect-square">
-										<img src={photo.urls.thumb} alt={photo.title || ''} class="w-full h-full object-cover" />
+										<img use:privateImage={photo.urls.thumb} alt={photo.title || ''} class="w-full h-full object-cover" />
 									</div>
 									{#if isSelected}
 										<div class="absolute inset-0 rounded border-2 border-amber-500 pointer-events-none"></div>
@@ -461,7 +462,7 @@
 												{dragIndex === flatIndex ? 'opacity-40' : ''}"
 										>
 											<img
-												src={photo.urls.thumb}
+												use:privateImage={photo.urls.thumb}
 												alt={photo.title || ''}
 												class="w-full h-auto block"
 												style:aspect-ratio="{photo.width} / {photo.height}"
@@ -483,7 +484,7 @@
 									{#each column as photo (photo.id)}
 										<div class="block w-full rounded overflow-hidden relative group">
 											<img
-												src={photo.urls.thumb}
+												use:privateImage={photo.urls.thumb}
 												alt={photo.title || ''}
 												class="w-full h-auto block"
 												style:aspect-ratio="{photo.width} / {photo.height}"
