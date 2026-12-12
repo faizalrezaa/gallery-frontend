@@ -64,7 +64,18 @@ export interface User {
 	created_at: string;
 }
 
+export type UploadMode = 'multipart' | 'direct';
+
+export interface UploadTicket {
+	upload_id: string;
+	upload_url: string;
+	method: 'PUT';
+	headers: { 'Content-Type': string };
+	expires_at: string;
+}
+
 export interface Roll {
+	upload_mode?: UploadMode;
 	id: string;
 	title: string;
 	slug: string;

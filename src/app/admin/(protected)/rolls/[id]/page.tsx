@@ -727,6 +727,7 @@ export default function Page() {
 								<div className="flex-shrink-0">
 									<UploadQueue
 										rollId={roll.id}
+										uploadMode={roll.upload_mode}
 										onUploaded={handleUploaded}
 										showDropZone={showUploadZone}
 										onAllComplete={() => setShowUploadZoneManual(false)}

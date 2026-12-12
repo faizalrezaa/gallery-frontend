@@ -6,6 +6,8 @@ import type {
 	ApiError,
 	Roll,
 	AdminStats,
+	UploadMode,
+	UploadTicket,
 	UploadResult
 } from './types';
 
@@ -19,7 +21,19 @@ export function getAccessToken(): string | null {
 	return accessToken;
 }
 
+class RequestError extends Error {
+	status: number;
+
+	constructor(message: string, status: number) {
+		super(message);
+		this.status = status;
+	}
+}
+
 class ApiClient {
+	// Keep the completion ID across manual retries, never the signed URL.
+	private completions = new WeakMap<File, { rollId: string; id: string; sha256: string }>();
+
 	private refreshing?: Promise<boolean>;
 
 	private async request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -66,7 +80,7 @@ class ApiClient {
 
 		if (!res.ok) {
 			const err: ApiError = await res.json();
-			throw new Error(err.error);
+			throw new RequestError(err.error, res.status);
 		}
 
 		return res;
@@ -203,7 +217,62 @@ class ApiClient {
 		return this.request(`/api/admin/rolls/${id}`, { method: 'DELETE' });
 	}
 
-	async uploadRollPhotos(rollId: string, files: File[]): Promise<UploadResult> {
+	private async directUpload(rollId: string, file: File): Promise<UploadResult> {
+		const path = `/api/admin/rolls/${rollId}/uploads`;
+		let pending = this.completions.get(file);
+		if (!pending || pending.rollId !== rollId) {
+			const ticket = await this.request<UploadTicket>(path, {
+				method: 'POST',
+				body: JSON.stringify({ filename: file.name, content_type: file.type, size: file.size })
+			});
+			const url = new URL(ticket.upload_url);
+			if (
+				!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(ticket.upload_id) ||
+				ticket.method !== 'PUT' ||
+				ticket.headers['Content-Type'] !== file.type ||
+				url.username ||
+				url.password ||
+				(url.protocol !== 'https:' && !(process.env.NODE_ENV !== 'production' && url.protocol === 'http:'))
+			) {
+				throw new Error('Invalid upload destination');
+			}
+			const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+			const sha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+			// Never pass a storage URL to fetchResponse. It adds application credentials.
+			const res = await fetch(ticket.upload_url, {
+				method: 'PUT',
+				headers: { 'Content-Type': file.type },
+				body: file,
+				credentials: 'omit',
+				redirect: 'error',
+				referrerPolicy: 'no-referrer',
+				signal: AbortSignal.timeout(5 * 60_000)
+			});
+			if (!res.ok) throw new Error('File transfer failed');
+			pending = { rollId, id: ticket.upload_id, sha256 };
+			this.completions.set(file, pending);
+		}
+
+		try {
+			const result = await this.request<UploadResult>(`${path}/${pending.id}/complete`, {
+				method: 'POST',
+				body: JSON.stringify({ sha256: pending.sha256 })
+			});
+			this.completions.delete(file);
+			return result;
+		} catch (error) {
+			// Busy, interrupted and ambiguous responses can safely retry completion.
+			if (error instanceof RequestError && [400, 404, 410, 413].includes(error.status)) {
+				this.completions.delete(file);
+			}
+			throw error;
+		}
+	}
+
+	async uploadRollPhotos(rollId: string, files: File[], mode: UploadMode = 'multipart'): Promise<UploadResult> {
+		// The queue submits one file per call. Keep the batch API and its
+		// aggregate request limits for existing multipart callers.
+		if (mode === 'direct' && files.length === 1) return this.directUpload(rollId, files[0]);
 		const formData = new FormData();
 		for (const file of files) {
 			formData.append('files', file);

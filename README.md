@@ -47,6 +47,33 @@ Next.js rewrites these requests to `API_URL` in development. Public server compo
 load content directly from the same endpoint. The default is `http://127.0.0.1:8080`.
 Restart the development server after changing the API address.
 
+## Upload transport
+
+The admin roll response selects the transport. Local storage and older backends
+use the existing multipart endpoint. There is no frontend storage configuration
+or browser SDK. Direct uploads are disabled by default in the backend.
+
+For a verified S3-compatible provider, follow the backend README before
+enabling direct uploads. The browser requires HTTPS or a secure local context
+for Web Crypto. Allow the storage endpoint in any applicable Content Security
+Policy `connect-src` directive. Bucket CORS must permit the gallery origin,
+PUT and Content-Type. The endpoint must be reachable without redirects.
+
+The queue sends one file at a time. It requests a ticket through the admin API,
+hashes the selected file with SHA-256, sends the raw File to storage without
+cookies or Authorization, then posts the digest to the authenticated completion
+endpoint. Web Crypto reads one file into browser memory. Keep the configured
+file limit appropriate for the target devices. Never log the signed URL.
+
+The existing Retry button reuses the completion ID after an uncertain result
+while the file remains in the queue. A failed transfer or expired reservation
+can request a new ticket. A successful PUT alone never updates the gallery.
+Previews and public reads continue to use the Go API. To return to multipart,
+disable direct uploads on the backend and reload the roll page.
+
+Local browser checks used loopback fixtures. Live provider CORS, privacy and
+signed size enforcement still need verification on each target deployment.
+
 ## Build and test
 
 ```bash

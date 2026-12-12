@@ -1,17 +1,19 @@
 'use client';
 import { api } from '@/lib/api';
-import type { Photo } from '@/lib/types';
+import type { Photo, UploadMode } from '@/lib/types';
 import { toasts } from '@/lib/stores/toast';
 import { useState, useEffect, useRef } from 'react';
 import PrivateImage from '@/components/admin/PrivateImage';
 
 export default function UploadQueue({
 	rollId,
+	uploadMode,
 	onUploaded,
 	onAllComplete,
 	showDropZone = true
 }: {
 	rollId: string;
+	uploadMode?: UploadMode;
 	onUploaded: (photo: Photo) => void;
 	onAllComplete?: () => void;
 	showDropZone?: boolean;
@@ -76,7 +78,7 @@ export default function UploadQueue({
 		busy.current = true;
 		update(item, { status: 'uploading' });
 		try {
-			const result = await api.uploadRollPhotos(rollId, [item.file]);
+			const result = await api.uploadRollPhotos(rollId, [item.file], uploadMode);
 			const photo = result.uploaded[0];
 			if (!photo) throw new Error(result.failed[0]?.error || 'Upload failed');
 			update(item, { status: 'done', photo });
