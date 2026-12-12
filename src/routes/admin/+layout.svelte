@@ -6,9 +6,7 @@
 
 	let { children }: { children: Snippet } = $props();
 
-	const isAuthPage = $derived(
-		page.url.pathname === '/admin/login' || page.url.pathname === '/admin/setup'
-	);
+	const isAuthPage = $derived(page.url.pathname === '/admin/login');
 
 	let sidebarOpen = $state(false);
 </script>

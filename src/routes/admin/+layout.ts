@@ -5,8 +5,7 @@ import type { LayoutLoad } from './$types';
 export const ssr = false; // Admin is client-side only
 
 export const load: LayoutLoad = async ({ url }) => {
-	// Allow login and setup pages without auth
-	if (url.pathname === '/admin/login' || url.pathname === '/admin/setup') {
+	if (url.pathname === '/admin/login') {
 		return {};
 	}
 

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
+	import { toasts } from '$lib/stores/toast';
 	import { goto } from '$app/navigation';
 
 	let { open = false, onclose }: { open?: boolean; onclose?: () => void } = $props();
@@ -16,7 +17,10 @@
 	async function handleLogout() {
 		try {
 			await api.logout();
-		} catch { /* ignore */ }
+		} catch {
+			toasts.error('Logout failed. Please try again.');
+			return;
+		}
 		goto('/admin/login');
 	}
 

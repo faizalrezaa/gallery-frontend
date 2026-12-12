@@ -12,6 +12,7 @@ export function getAccessToken(): string | null {
 
 class ApiClient {
 	private baseUrl: string;
+	private refreshing?: Promise<boolean>;
 
 	constructor(baseUrl: string = '') {
 		this.baseUrl = baseUrl;
@@ -37,9 +38,9 @@ class ApiClient {
 			credentials: 'include' // send cookies (refresh token)
 		});
 
-		if (res.status === 401 && accessToken) {
-			// Try to refresh
-			const refreshed = await this.refresh();
+		if (res.status === 401 && accessToken && (path.startsWith('/api/admin/') || path === '/api/auth/change-password')) {
+			// A parallel request may already have replaced the expired token.
+			const refreshed = headers.Authorization !== `Bearer ${accessToken}` || await this.refresh();
 			if (refreshed) {
 				headers['Authorization'] = `Bearer ${accessToken}`;
 				const retry = await fetch(`${this.baseUrl}${path}`, {
@@ -66,14 +67,32 @@ class ApiClient {
 		return res.json();
 	}
 
-	async refresh(): Promise<boolean> {
+	refresh(): Promise<boolean> {
+		// Share a single request within this tab. Where supported, Web Locks
+		// also serialize cookie rotation across tabs on the same origin.
+		if (!this.refreshing) {
+			const refresh = () => this.rotateToken();
+			const pending = navigator.locks
+				? navigator.locks.request('gallery-refresh', refresh)
+				: refresh();
+			this.refreshing = Promise.resolve(pending).finally(() => { this.refreshing = undefined; });
+		}
+		return this.refreshing;
+	}
+
+	private async rotateToken(): Promise<boolean> {
+		const previous = accessToken;
 		try {
 			const res = await fetch(`${this.baseUrl}/api/auth/refresh`, {
 				method: 'POST',
 				credentials: 'include'
 			});
-			if (!res.ok) return false;
+			if (!res.ok) {
+				if (res.status === 401 && previous === accessToken) accessToken = null;
+				return false;
+			}
 			const data = await res.json();
+			if (previous !== accessToken) return false;
 			accessToken = data.access_token;
 			return true;
 		} catch {
@@ -106,13 +125,6 @@ class ApiClient {
 	}
 
 	// Auth
-	async setup(email: string, password: string): Promise<{ access_token: string; user_id: string }> {
-		return this.request('/api/auth/setup', {
-			method: 'POST',
-			body: JSON.stringify({ email, password })
-		});
-	}
-
 	async login(email: string, password: string): Promise<{ access_token: string }> {
 		return this.request('/api/auth/login', {
 			method: 'POST',
@@ -130,6 +142,7 @@ class ApiClient {
 			method: 'POST',
 			body: JSON.stringify({ current_password: currentPassword, new_password: newPassword })
 		});
+		accessToken = null;
 	}
 
 	// Admin - Photos
